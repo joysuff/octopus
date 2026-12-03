@@ -1,13 +1,22 @@
-# syntax=docker/dockerfile:1
-
+# 这里刻意不写 `# syntax=docker/dockerfile:1`。
+# 那行指令会让 BuildKit 先去 Docker Hub 拉 docker/dockerfile 前端镜像，
+# 国内网络很容易卡在 auth.docker.io 超时，而本文件只用到内置前端就支持的能力。
+#
 # 自建镜像：容器内完成前端构建 + 后端编译，不依赖宿主机产物。
 #
 # 常用构建参数：
 #   VERSION / COMMIT / BUILD_TIME  写进二进制的版本信息，不传则显示 dev
 #   NPM_REGISTRY / GOPROXY         依赖源，默认走国内镜像，可按需覆盖
+#   NODE_IMAGE / GOLANG_IMAGE / ALPINE_IMAGE
+#                                  基础镜像，可指向镜像站，拉不动 Hub 时改这几个
+#   APK_MIRROR                     可选，替换 Alpine 的 apk 源（如 mirrors.aliyun.com）
+
+ARG NODE_IMAGE=node:22-alpine
+ARG GOLANG_IMAGE=golang:1.26-alpine
+ARG ALPINE_IMAGE=alpine:3.22
 
 # ---------- 前端 ----------
-FROM node:22-alpine AS web
+FROM ${NODE_IMAGE} AS web
 ARG PNPM_VERSION=11.10.0
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /src/web
@@ -20,7 +29,7 @@ COPY web/ ./
 RUN pnpm run build
 
 # ---------- 后端 ----------
-FROM golang:1.26-alpine AS api
+FROM ${GOLANG_IMAGE} AS api
 ARG GOPROXY=https://goproxy.cn,direct
 ARG VERSION=dev
 ARG COMMIT=unknown
@@ -40,10 +49,15 @@ RUN CGO_ENABLED=0 go build -trimpath -tags=jsoniter \
     -o /out/octopus .
 
 # ---------- 运行 ----------
-FROM alpine:3.22
+FROM ${ALPINE_IMAGE}
+ARG APK_MIRROR=
 ENV TZ=Asia/Shanghai \
     APP_NAME=octopus
-RUN apk add --no-cache ca-certificates tzdata su-exec && \
+# APK_MIRROR 非空时把默认源换成镜像站，避免 apk add 卡住。
+RUN if [ -n "${APK_MIRROR}" ]; then \
+        sed -i "s#https\?://dl-cdn.alpinelinux.org#${APK_MIRROR}#g" /etc/apk/repositories; \
+    fi && \
+    apk add --no-cache ca-certificates tzdata su-exec && \
     mkdir -p /app
 COPY --from=api /out/octopus /app/octopus
 COPY LICENSE /app/LICENSE

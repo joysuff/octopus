@@ -9,6 +9,12 @@ services:
         VERSION: ${VERSION:-dev}
         COMMIT: ${COMMIT:-unknown}
         BUILD_TIME: ${BUILD_TIME:-unknown}
+        # 拉不动 Docker Hub 时，用环境变量把基础镜像指向镜像站：
+        #   NODE_IMAGE=docker.m.daocloud.io/library/node:22-alpine docker compose build
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+        GOLANG_IMAGE: ${GOLANG_IMAGE:-golang:1.26-alpine}
+        ALPINE_IMAGE: ${ALPINE_IMAGE:-alpine:3.22}
+        APK_MIRROR: ${APK_MIRROR:-}
     image: joysuff/octopus:${TAG:-local}
     ports:
       - '8080:8080'

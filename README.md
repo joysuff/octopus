@@ -66,6 +66,26 @@ docker run -d --name octopus \
 
 > 💡 容器内进程默认以 root 运行，可用 `PUID` / `PGID` 环境变量指定用户，配合宿主机目录权限使用。
 
+构建时如果报 `resolve image config for docker-image://docker.io/docker/dockerfile` 或 `auth.docker.io ... i/o timeout`，是拉不到基础镜像（Docker Hub 在国内经常不通），任选一种方式：
+
+```bash
+# 方式一：让基础镜像走镜像站（推荐，不改 Docker 配置）
+REGISTRY_MIRROR=docker.m.daocloud.io ./scripts/docker-build.sh
+# compose 同理
+NODE_IMAGE=docker.m.daocloud.io/library/node:22-alpine \
+GOLANG_IMAGE=docker.m.daocloud.io/library/golang:1.26-alpine \
+ALPINE_IMAGE=docker.m.daocloud.io/library/alpine:3.22 \
+docker compose build
+
+# 方式二：给 Docker 守护进程配镜像加速（对所有 docker.io 镜像生效）
+# /etc/docker/daemon.json
+# { "registry-mirrors": ["https://docker.m.daocloud.io"] }
+systemctl restart docker
+```
+
+如果 `apk add` 也卡住，再加 `APK_MIRROR=https://mirrors.aliyun.com`（或 `https://mirrors.tuna.tsinghua.edu.cn`）。
+
+
 ### 🛠️ 源码运行
 
 **环境要求：**
