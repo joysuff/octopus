@@ -97,17 +97,24 @@ func settingRefreshCache(ctx context.Context) error {
 		return fmt.Errorf("failed to get settings: %w", err)
 	}
 
-	existingKeys := make(map[model.SettingKey]bool)
+	values := make(map[model.SettingKey]string, len(settings))
 	for _, setting := range settings {
-		existingKeys[setting.Key] = true
+		values[setting.Key] = setting.Value
 	}
 
 	defaultSettings := model.DefaultSettings()
 	missingSettings := make([]model.Setting, 0, len(defaultSettings))
+	repairSettings := make([]model.Setting, 0, len(defaultSettings))
 
 	for _, defaultSetting := range defaultSettings {
-		if !existingKeys[defaultSetting.Key] {
+		value, exists := values[defaultSetting.Key]
+		switch {
+		case !exists:
 			missingSettings = append(missingSettings, defaultSetting)
+		case value == "" && defaultSetting.Value != "":
+			// 有非空默认值却被存成空值(历史数据或异常写入): 界面上显示为空,
+			// 程序只能回落到默认值, 两者不一致。此处按默认值修复, 让显示与实际生效一致。
+			repairSettings = append(repairSettings, defaultSetting)
 		}
 	}
 
@@ -115,10 +122,19 @@ func settingRefreshCache(ctx context.Context) error {
 		if err := db.CreateInBatches(missingSettings, len(missingSettings)).Error; err != nil {
 			return fmt.Errorf("failed to create missing settings: %w", err)
 		}
-		settings = append(settings, missingSettings...)
+		for _, setting := range missingSettings {
+			values[setting.Key] = setting.Value
+		}
 	}
-	for _, setting := range settings {
-		settingCache.Set(setting.Key, setting.Value)
+	for _, setting := range repairSettings {
+		if err := db.Model(&model.Setting{Key: setting.Key}).Update("Value", setting.Value).Error; err != nil {
+			return fmt.Errorf("failed to repair empty setting %s: %w", setting.Key, err)
+		}
+		values[setting.Key] = setting.Value
+	}
+
+	for key, value := range values {
+		settingCache.Set(key, value)
 	}
 	return nil
 }
