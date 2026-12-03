@@ -25,18 +25,17 @@
         "requestCount": "Requests",
         "timeConsumed": "Time Consumed",
         "totalToken": "Tokens Used",
-        "totalCost": "Total Cost",
         "inputTokens": "Input Tokens",
-        "inputCost": "Input Cost",
         "outputTokens": "Output Tokens",
-        "outputCost": "Output Cost",
         "successRequests": "Successful",
         "failedRequests": "Failed",
         "expireAt": "Expires",
         "neverExpire": "Never",
         "daysLeft": "days left",
         "expired": "Expired",
-        "supportedModels": "Supported Models"
+        "supportedModels": "Supported Models",
+        "cacheRate": "Cache Hit Rate",
+        "cachedTokens": "Cached Tokens"
     },
     "navbar": {
         "home": "Home",
@@ -68,11 +67,6 @@
                     "all": "All groups",
                     "withMembers": "With members",
                     "empty": "Empty groups"
-                },
-                "model": {
-                    "all": "All models",
-                    "priced": "Pricing configured",
-                    "free": "Pricing not configured"
                 }
             }
         }
@@ -86,7 +80,6 @@
     },
     "home": {
         "metric": {
-            "cost": "Cost",
             "count": "Count",
             "tokens": "Tokens"
         },
@@ -94,8 +87,8 @@
             "requestCount": "Requests",
             "waitTime": "Time Consumed",
             "totalToken": "Tokens Used",
-            "totalCost": "Total Cost",
-            "noData": "No Data"
+            "noData": "No Data",
+            "cacheRate": "Cache Hit Rate"
         },
         "total": {
             "requestStats": "Request Stats",
@@ -105,16 +98,15 @@
             "requestCount": "Requests",
             "timeConsumed": "Time Consumed",
             "totalToken": "Tokens Used",
-            "totalCost": "Total Cost",
             "inputTokens": "Input Tokens",
-            "inputCost": "Input Cost",
             "outputTokens": "Output Tokens",
-            "outputCost": "Output Cost"
+            "successRate": "Success Rate",
+            "cachedTokens": "Cached Tokens",
+            "avgTime": "Avg. Latency"
         },
         "chart": {
             "title": "Trend",
             "totalRequests": "Total Requests",
-            "totalCost": "Total Cost",
             "totalTokens": "Total Tokens",
             "timePeriod": "Time Period",
             "period": {
@@ -190,9 +182,6 @@
                 "name": "Name",
                 "value": "Key Value",
                 "valuePlaceholder": "Leave empty to generate",
-                "maxCost": "Max Cost",
-                "maxCostPlaceholder": "Enter amount",
-                "unlimited": "Unlimited",
                 "expireAt": "Expire Date",
                 "selectDate": "Select date",
                 "neverExpire": "Never Expire",
@@ -209,10 +198,10 @@
                 "noData": "No statistics available",
                 "inputToken": "Input Token",
                 "outputToken": "Output Token",
-                "inputCost": "Input Cost",
-                "outputCost": "Output Cost",
                 "requestSuccess": "Request Success",
-                "requestFailed": "Request Failed"
+                "requestFailed": "Request Failed",
+                "cachedToken": "Cached Tokens",
+                "cacheRate": "Cache Hit Rate"
             },
             "toast": {
                 "createSuccess": "API key created",
@@ -221,32 +210,6 @@
                 "updateError": "Failed to update API key",
                 "deleteSuccess": "API key deleted",
                 "deleteError": "Failed to delete API key"
-            }
-        },
-        "llmPrice": {
-            "title": "Model Pricing",
-            "updateInterval": {
-                "label": "Auto Update Interval (hours)",
-                "placeholder": "Enter interval in hours"
-            },
-            "manualUpdate": {
-                "label": "Manual Price Update",
-                "button": "Update Now",
-                "updating": "Updating..."
-            },
-            "lastUpdate": "Last Update",
-            "neverUpdated": "Never updated",
-            "updateSuccess": "Price updated successfully",
-            "updateFailed": "Failed to update price",
-            "rebuild": {
-                "label": "Rebuild price data",
-                "description": "Rematch and clean up model prices\nManually configured prices will be reset",
-                "button": "Rebuild",
-                "cancel": "Cancel",
-                "confirm": "Confirm rebuild",
-                "rebuilding": "Rebuilding...",
-                "success": "Price data rebuilt for {count} models",
-                "failed": "Failed to rebuild price data"
             }
         },
         "account": {
@@ -278,18 +241,8 @@
         "info": {
             "title": "Version Info",
             "currentVersion": "Current Version",
-            "latestVersion": "Latest Version",
             "github": "GitHub Repository",
-            "unknown": "Unknown",
-            "versionMismatch": "Version Mismatch",
-            "versionMismatchHint": "Frontend version ({frontend}) does not match backend version ({backend}). This may be a browser cache issue. Please force refresh the page.",
-            "forceRefresh": "Force Refresh",
-            "newVersionAvailable": "New version available",
-            "newVersionAvailableHint": "Please backup your data first, then update the system",
-            "updateNow": "Update Now",
-            "updating": "Updating...",
-            "updateSuccess": "Update successful, service will restart shortly",
-            "updateFailed": "Update failed"
+            "unknown": "Unknown"
         },
         "log": {
             "title": "Log Settings",
@@ -298,9 +251,28 @@
                 "button": "Clear",
                 "clearing": "Clearing..."
             },
-            "clearSuccess": "Logs cleared",
-            "clearFailed": "Failed to clear logs"
-        }
+            "clearSuccess": "Deleted {count} logs",
+            "clearFailed": "Failed to clear logs",
+            "storage": {
+                "label": "Stored Logs",
+                "detail": "{count} records · {oldest} ~ {newest}",
+                "loading": "Loading storage usage",
+                "retention": "Keeping {days} days",
+                "keepForever": "Keeping forever"
+            },
+            "retention": {
+                "cleanup": "Clean Now",
+                "cleaning": "Cleaning...",
+                "cleanupSuccess": "Deleted {count} expired logs",
+                "cleanupFailed": "Failed to clean logs"
+            }
+        },
+        "logRetention": {
+            "label": "Log Retention (days)",
+            "hint": "Logs older than this are deleted automatically. 0 keeps them forever.",
+            "placeholder": "Enter days"
+        },
+        "saveFailed": "Failed to save setting"
     },
     "group": {
         "toast": {
@@ -352,44 +324,16 @@
             "clear": "Clear"
         }
     },
-    "model": {
-        "create": {
-            "name": "Model Name",
-            "input": "Input Price",
-            "output": "Output Price",
-            "cacheRead": "Cache Read",
-            "cacheWrite": "Cache Write",
-            "cancel": "Cancel",
-            "submit": "Create",
-            "submitting": "Creating..."
-        },
-        "toast": {
-            "updated": "Model price updated",
-            "updateFailed": "Update failed",
-            "deleted": "Model deleted",
-            "deleteFailed": "Delete failed"
-        },
-        "card": {
-            "inputCache": "Input/Cache",
-            "outputCache": "Output/Cache",
-            "edit": "Edit",
-            "delete": "Delete"
-        },
-        "overlay": {
-            "cancel": "Cancel",
-            "deleting": "Deleting...",
-            "confirmDelete": "Confirm Delete",
-            "input": "Input",
-            "output": "Output",
-            "cacheRead": "Cache Read",
-            "cacheWrite": "Cache Write",
-            "save": "Save"
-        }
-    },
     "log": {
         "list": {
             "empty": "No logs yet",
-            "disconnected": "Log stream disconnected, reconnecting"
+            "disconnected": "Log stream disconnected, reconnecting",
+            "live": "In progress ({count})",
+            "history": "History",
+            "page": "Page {page} / {total}",
+            "prev": "Previous page",
+            "next": "Next page",
+            "failed": "Failed to load logs"
         },
         "status": {
             "committed": "Responding"
@@ -418,34 +362,76 @@
             "waitingChannelSelection": "Waiting for channel selection",
             "waitingResponse": "Waiting for upstream response",
             "responseStreaming": "Upstream responded; streaming is in progress"
+        },
+        "filters": {
+            "range": {
+                "1h": "1h",
+                "24h": "24h",
+                "7d": "7d",
+                "30d": "30d",
+                "all": "All",
+                "custom": "Custom"
+            },
+            "status": {
+                "all": "All statuses",
+                "success": "Success",
+                "failed": "Failed",
+                "canceled": "Canceled"
+            },
+            "modelAll": "All models",
+            "channelAll": "All channels",
+            "apiKeyAll": "All keys",
+            "keywordPlaceholder": "Search model, channel, key or error",
+            "clearFilter": "Clear keyword",
+            "refresh": "Refresh",
+            "matched": "{count} matching logs",
+            "reset": "Reset filters"
+        },
+        "summary": {
+            "title": "Call Data",
+            "scope": "{channels} channels · {models} models",
+            "noData": "No data in this range",
+            "requests": "Requests",
+            "successRate": "Success Rate",
+            "inputToken": "Input Tokens",
+            "outputToken": "Output Tokens",
+            "cacheRate": "Cache Hit Rate",
+            "avgWaitTime": "Avg. Latency",
+            "firstTokenTime": "Avg. TTFT",
+            "dailyTrend": "Daily Requests",
+            "byChannel": "By Channel",
+            "byModel": "By Model",
+            "bucketRequests": "{count} calls",
+            "dayTooltip": "{date} · {requests} calls · {success} ok · {failed} failed"
         }
     },
     "channel": {
         "card": {
             "requestCount": "Requests",
-            "totalCost": "Total Cost",
             "model": "Model",
             "successRequests": "Successful Requests",
             "failedRequests": "Failed Requests",
             "toast": {
                 "enabled": "Channel enabled",
                 "disabled": "Channel disabled"
-            }
+            },
+            "totalToken": "Tokens"
         },
         "stats": {
             "totalRequests": "Total Requests",
             "totalToken": "Total Tokens",
-            "totalCost": "Total Cost",
             "avgWaitTime": "Wait Time",
             "models": "Model",
             "noModels": "No models selected",
-            "sortByCost": "Cost",
             "sortByCount": "Count",
             "sortByTokens": "Tokens",
             "edit": "Edit",
             "delete": "Delete",
             "confirmDelete": "Confirm Delete",
-            "cancel": "Cancel"
+            "cancel": "Cancel",
+            "cachedToken": "Cached Tokens",
+            "cacheRate": "Cache Hit Rate",
+            "successRate": "Success Rate"
         },
         "form": {
             "stepPreset": "Start",

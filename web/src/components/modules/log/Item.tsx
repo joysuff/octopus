@@ -1,11 +1,11 @@
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { AlertCircle, ArrowDownToLine, ArrowRight, ArrowUpFromLine, Brain, Clock, Cpu, Database, DollarSign, Gauge, KeyRound, Loader2, Square, Zap, Percent } from 'lucide-react';
+import { AlertCircle, ArrowDownToLine, ArrowRight, ArrowUpFromLine, Brain, Clock, Cpu, Database, Gauge, KeyRound, Loader2, Square, Zap, Percent, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import JsonView from '@uiw/react-json-view';
 import { githubDarkTheme } from '@uiw/react-json-view/githubDark';
 import { githubLightTheme } from '@uiw/react-json-view/githubLight';
 import { useTheme } from '@/provider/theme';
-import { type RelayLogOverview, useLogRequestBody, useLogResponseBody, useStopRequest } from '@/api/log';
+import { type LogEntry, useLogDetail, useLogRequestBody, useLogResponseBody, useStopRequest } from '@/api/log';
 import { useGroup, useUpdateGroup } from '@/api/group';
 import { Protocol } from '@/api/channel';
 import { getModelIcon } from '@/lib/model-icons';
@@ -63,8 +63,8 @@ const PROTOCOL_LABELS: Record<number, string> = {
     [Protocol.AnthropicMessage]: 'Message',
 };
 
-// LogMetrics 渲染时间、API Key、耗时、费用和 Token 指标; card 变体用于卡片栅格, footer 变体用于弹窗底部。
-function LogMetrics({ log, now, brandColor, variant }: { log: RelayLogOverview; now: number; brandColor: string; variant: 'card' | 'footer' }) {
+// LogMetrics 渲染时间、API Key、耗时和 Token 指标; card 变体用于卡片栅格, footer 变体用于弹窗底部。
+function LogMetrics({ log, now, brandColor, variant }: { log: LogEntry; now: number; brandColor: string; variant: 'card' | 'footer' }) {
     const cachedTokens = log.usage.prompt_tokens_details?.cached_tokens ?? 0;
     // 缓存率取输入缓存占全部输入 Token 的比例, 无输入时为零。
     const cacheRate = log.usage.prompt_tokens > 0 ? Math.round((cachedTokens / log.usage.prompt_tokens) * 100) : 0;
@@ -81,28 +81,28 @@ function LogMetrics({ log, now, brandColor, variant }: { log: RelayLogOverview; 
     const outputCount = requestActive ? log.output_chars : log.usage.completion_tokens;
     const outputSpeed = responseMs > 0 ? outputCount / (responseMs / 1000) : 0;
     const outputSpeedUnit = requestActive ? 'c/s' : 't/s';
-    const metrics = [
-        { key: 'time', Icon: Clock, iconClassName: 'size-3.5 shrink-0', iconStyle: { color: brandColor } as CSSProperties, value: formatTime(log.started_at), cellClassName: 'whitespace-nowrap col-span-5 md:col-span-1' },
-        { key: 'apiKey', Icon: KeyRound, iconClassName: 'size-3.5 shrink-0 text-orange-500', value: log.api_key_name || '-', cellClassName: 'whitespace-nowrap col-span-5 md:col-span-1' },
-        { key: 'firstToken', Icon: Zap, iconClassName: 'size-3.5 shrink-0 text-amber-500', value: firstToken, cellClassName: 'whitespace-nowrap col-span-5 md:col-span-1' },
-        { key: 'duration', Icon: Cpu, iconClassName: 'size-3.5 shrink-0 text-blue-500', value: duration, cellClassName: 'whitespace-nowrap col-span-5 md:col-span-1' },
-        { key: 'prompt', Icon: ArrowDownToLine, iconClassName: 'size-3.5 shrink-0 text-green-500', value: (log.usage.prompt_tokens - cachedTokens).toLocaleString(), cellClassName: 'whitespace-nowrap col-span-4 md:col-span-1' },
-        { key: 'cached', Icon: Database, iconClassName: 'size-3.5 shrink-0 text-cyan-500', value: `${cachedTokens.toLocaleString()}`, cellClassName: 'whitespace-nowrap col-span-4 md:col-span-1' },
-        { key: 'cacheRate', Icon: Percent, iconClassName: 'size-3.5 shrink-0 text-teal-500', value: `${cacheRate}%`, valueClassName: 'tabular-nums', cellClassName: 'col-span-4 md:col-span-1' },
-        { key: 'completion', Icon: ArrowUpFromLine, iconClassName: 'size-3.5 shrink-0 text-purple-500', value: (requestActive ? log.output_chars.toLocaleString() : log.usage.completion_tokens.toLocaleString()), cellClassName: 'col-span-4 md:col-span-1' },
-        { key: 'cacheWrite', Icon: Database, iconClassName: 'size-3.5 shrink-0 text-orange-500', value: (log.usage.prompt_tokens_details?.write_cached_tokens ?? 0).toLocaleString(), cellClassName: 'whitespace-nowrap col-span-4 md:col-span-1' },
-        { key: 'speed', Icon: Gauge, iconClassName: 'size-3.5 shrink-0 text-sky-500', value: outputSpeed > 0 ? `${outputSpeed.toFixed(0)}${outputSpeedUnit}` : '-', cellClassName: 'whitespace-nowrap col-span-4 md:col-span-1' },
-        { key: 'cost', Icon: DollarSign, iconClassName: 'size-3.5 shrink-0 text-emerald-500', value: log.cost.toFixed(6), cellClassName: 'whitespace-nowrap col-span-4 md:col-span-1' },
+    // 指标项可选字段不同, 显式声明类型以免联合类型推断导致可选字段不可访问。
+    const metrics: Array<{ key: string; Icon: LucideIcon; iconClassName: string; iconStyle?: CSSProperties; value: string; valueClassName?: string }> = [
+        { key: 'time', Icon: Clock, iconClassName: 'size-3.5 shrink-0', iconStyle: { color: brandColor } as CSSProperties, value: formatTime(log.started_at) },
+        { key: 'apiKey', Icon: KeyRound, iconClassName: 'size-3.5 shrink-0 text-orange-500', value: log.api_key_name || '-' },
+        { key: 'firstToken', Icon: Zap, iconClassName: 'size-3.5 shrink-0 text-amber-500', value: firstToken },
+        { key: 'duration', Icon: Cpu, iconClassName: 'size-3.5 shrink-0 text-blue-500', value: duration },
+        { key: 'prompt', Icon: ArrowDownToLine, iconClassName: 'size-3.5 shrink-0 text-green-500', value: (log.usage.prompt_tokens - cachedTokens).toLocaleString() },
+        { key: 'cached', Icon: Database, iconClassName: 'size-3.5 shrink-0 text-cyan-500', value: `${cachedTokens.toLocaleString()}` },
+        { key: 'cacheRate', Icon: Percent, iconClassName: 'size-3.5 shrink-0 text-teal-500', value: `${cacheRate}%`, valueClassName: 'tabular-nums' },
+        { key: 'completion', Icon: ArrowUpFromLine, iconClassName: 'size-3.5 shrink-0 text-purple-500', value: (requestActive ? log.output_chars.toLocaleString() : log.usage.completion_tokens.toLocaleString()) },
+        { key: 'cacheWrite', Icon: Database, iconClassName: 'size-3.5 shrink-0 text-orange-500', value: (log.usage.prompt_tokens_details?.write_cached_tokens ?? 0).toLocaleString() },
+        { key: 'speed', Icon: Gauge, iconClassName: 'size-3.5 shrink-0 text-sky-500', value: outputSpeed > 0 ? `${outputSpeed.toFixed(0)}${outputSpeedUnit}` : '-' },
     ];
 
     return metrics.map((metric) => (
         <div
             key={metric.key}
             title={metric.key === 'apiKey' ? log.api_key_name : undefined}
-            className={cn('flex min-w-0 items-center gap-1.5', variant === 'card' && metric.cellClassName)}
+            className={cn('flex min-w-0 items-center gap-1.5', variant === 'card' && 'col-span-4 md:col-span-1')}
         >
             <metric.Icon className={metric.iconClassName} style={metric.iconStyle} />
-            <span>{metric.value}</span>
+            <span className={metric.valueClassName}>{metric.value}</span>
         </div>
     ));
 }
@@ -165,7 +165,7 @@ function JsonContent({ content, fallbackText }: { content: string | object | und
 }
 
 // LogDetail 渲染日志详情弹窗内容, 仅在弹窗打开期间挂载, 由此避免列表中的卡片持有详情查询和状态。
-function LogDetail({ log, now, errorRounds }: { log: RelayLogOverview; now: number; errorRounds: ObservedRound[] }) {
+function LogDetail({ log, now, errorRounds }: { log: LogEntry; now: number; errorRounds: ObservedRound[] }) {
     const t = useTranslations('log.card');
     const statusT = useTranslations('log.status');
     const [leftTab, setLeftTab] = useState<'request' | 'group'>('group');
@@ -173,8 +173,16 @@ function LogDetail({ log, now, errorRounds }: { log: RelayLogOverview; now: numb
     const [observedRoundKey, setObservedRoundKey] = useState(''); // observedRoundKey 是已记入 rounds 的最近一次日志快照, 用于跳过重复渲染。
     const [detailReady, setDetailReady] = useState(false); // 展开动画结束后才允许加载详情数据。
     const [switchingItemId, setSwitchingItemId] = useState<number | null>(null);
-    const requestBody = useLogRequestBody(log.id, log.started_at, detailReady && leftTab === 'request');
-    const responseBody = useLogResponseBody(log.id, log.started_at, detailReady && log.status === 'success');
+    // 持久化日志的正文随详情一次取回, 仍在进程内的请求则按需拉取各自的正文接口。
+    const detail = useLogDetail(log.persisted ? log.logId : undefined, detailReady && log.persisted);
+    const liveRequestBody = useLogRequestBody(log.id, log.started_at, !log.persisted && detailReady && leftTab === 'request');
+    const liveResponseBody = useLogResponseBody(log.id, log.started_at, !log.persisted && detailReady && log.status === 'success');
+    const requestBody = log.persisted
+        ? { isLoading: detail.isLoading, error: detail.error, data: detail.data?.request_body }
+        : liveRequestBody;
+    const responseBody = log.persisted
+        ? { isLoading: detail.isLoading, error: detail.error, data: detail.data?.response_body }
+        : liveResponseBody;
     const { data: activeGroup } = useGroup(log.group_id, detailReady, detailReady);
     const updateActiveItem = useUpdateGroup();
     const stopRequest = useStopRequest();
@@ -305,9 +313,9 @@ function LogDetail({ log, now, errorRounds }: { log: RelayLogOverview; now: numb
                                                 key={item.id}
                                                 type="button"
                                                 aria-pressed={itemCurrent}
-                                                disabled={activeGroup.mode === 'failover' || switchingItemId !== null || stopRequest.isPending}
+                                                disabled={log.persisted || activeGroup.mode === 'failover' || switchingItemId !== null || stopRequest.isPending}
                                                 onClick={async () => {
-                                                    if (activeGroup.mode === 'failover') return;
+                                                    if (log.persisted || activeGroup.mode === 'failover') return;
                                                     setSwitchingItemId(item.id);
                                                     const isCurrent = activeGroup.runtime.current_item_id === item.id;
                                                     try {
@@ -467,7 +475,7 @@ function LogDetail({ log, now, errorRounds }: { log: RelayLogOverview; now: numb
 }
 
 // LogCardBody 渲染日志概览卡片, 并在弹窗打开时挂载详情面板。
-function LogCardBody({ log }: { log: RelayLogOverview }) {
+function LogCardBody({ log }: { log: LogEntry }) {
     const t = useTranslations('log.card');
     const { isOpen } = useMorphingDialog();
     const [now, setNow] = useState(() => Date.now());
@@ -553,7 +561,7 @@ function LogCardBody({ log }: { log: RelayLogOverview }) {
                                 </span>
                             </span>
                         </div>
-                        <div className="grid grid-cols-20 gap-x-4 gap-y-2 text-xs tabular-nums text-muted-foreground md:grid-cols-11">
+                        <div className="grid grid-cols-20 gap-x-4 gap-y-2 text-xs tabular-nums text-muted-foreground md:grid-cols-10">
                             <LogMetrics log={log} now={now} brandColor={brandColor} variant="card" />
                         </div>
                         {visibleError && (
@@ -573,7 +581,7 @@ function LogCardBody({ log }: { log: RelayLogOverview }) {
 }
 
 // LogCard 展示一条日志概览, 并在弹窗打开时加载详情。
-export const LogCard = memo(function LogCard({ log }: { log: RelayLogOverview }) {
+export const LogCard = memo(function LogCard({ log }: { log: LogEntry }) {
     return (
         <MorphingDialog>
             <LogCardBody log={log} />

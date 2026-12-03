@@ -1,41 +1,33 @@
 package task
 
 import (
-	"context"
 	"time"
 
 	"github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/op"
-	"github.com/bestruirui/octopus/internal/price"
 	"github.com/charmbracelet/log"
 )
 
 const (
-	TaskPriceUpdate = "price_update"
-	TaskStatsSave   = "stats_save"
-	TaskCleanLLM    = "clean_llm"
+	TaskStatsSave  = "stats_save"
+	TaskLogCleanup = "log_cleanup"
+)
+
+// 统计保存间隔允许的兜底值, 与设置校验保持一致。
+const (
+	defaultStatsSaveMinutes = 10
+	logCleanupInterval      = time.Hour
 )
 
 func Init() {
-	priceUpdateIntervalHours, err := op.SettingGetInt(model.SettingKeyModelInfoUpdateInterval)
-	if err != nil {
-		log.Errorf("failed to get model info update interval: %v", err)
-		return
-	}
-	priceUpdateInterval := time.Duration(priceUpdateIntervalHours) * time.Hour
-	// 注册价格更新任务
-	Register(string(model.SettingKeyModelInfoUpdateInterval), priceUpdateInterval, true, func() {
-		if err := price.UpdateLLMPrice(context.Background()); err != nil {
-			log.Warnf("failed to update price info: %v", err)
-		}
-	})
-
-	// 注册统计保存任务
 	statsSaveIntervalMinutes, err := op.SettingGetInt(model.SettingKeyStatsSaveInterval)
-	if err != nil {
-		log.Warnf("failed to get stats save interval: %v", err)
-		return
+	if err != nil || statsSaveIntervalMinutes <= 0 {
+		log.Warnf("failed to read stats save interval, fallback to %d minutes: %v", defaultStatsSaveMinutes, err)
+		statsSaveIntervalMinutes = defaultStatsSaveMinutes
 	}
 	statsSaveInterval := time.Duration(statsSaveIntervalMinutes) * time.Minute
 	Register(TaskStatsSave, statsSaveInterval, false, op.StatsSaveDBTask)
+
+	// 日志清理任务常驻注册, 是否真的删除由运行时读取的保留天数决定, 因此修改设置无需重启任务。
+	Register(TaskLogCleanup, logCleanupInterval, true, op.RequestLogCleanupTask)
 }

@@ -1,16 +1,6 @@
 package model
 
-type LLMPrice struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cache_read"`
-	CacheWrite float64 `json:"cache_write"`
-}
-
-type LLMInfo struct {
-	Name string `json:"name" gorm:"primaryKey;not null"`
-	LLMPrice
-}
+// 上游与对外的模型清单结构, 与 OpenAI / Anthropic 的 /models 响应形状一致。
 
 type OpenAIModel struct {
 	ID      string `json:"id"`
@@ -23,6 +13,7 @@ type OpenAIModelList struct {
 	Object string        `json:"object"`
 	Data   []OpenAIModel `json:"data"`
 }
+
 type AnthropicModel struct {
 	ID          string `json:"id"`
 	CreatedAt   string `json:"created_at"`

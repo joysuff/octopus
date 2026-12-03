@@ -6,7 +6,7 @@ import {
     MorphingDialogDescription,
 } from '@/components/ui/morphing-dialog';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, DollarSign, Layers, MessageSquare, XCircle } from 'lucide-react';
+import { CheckCircle2, FileText, Layers, MessageSquare, XCircle } from 'lucide-react';
 import { type ChannelStatsFormatted, useEnableChannel } from '@/api/channel';
 import { usePageActionsStore } from '@/components/common/PageActions';
 import { ChannelStats } from './Stats';
@@ -33,13 +33,13 @@ export function Card({ channel }: { channel: ChannelStatsFormatted }) {
         { icon: <Layers className="size-4 shrink-0 text-primary" />, label: t('model'), value: channel.models.length },
         { icon: <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />, label: t('successRequests'), value: metrics.request_success.formatted.value },
         { icon: <XCircle className="size-4 shrink-0 text-destructive" />, label: t('failedRequests'), value: metrics.request_failed.formatted.value },
-        { icon: <DollarSign className="size-4 shrink-0 text-primary" />, label: t('totalCost'), value: metrics.total_cost.formatted.value, unit: metrics.total_cost.formatted.unit },
+        { icon: <FileText className="size-4 shrink-0 text-primary" />, label: t('totalToken'), value: metrics.total_token.formatted.value, unit: metrics.total_token.formatted.unit },
     ];
 
     // 网格布局的统计项
     const gridMetrics = [
         { icon: <MessageSquare className="size-4 shrink-0 text-primary" />, label: t('requestCount'), metric: metrics.request_count },
-        { icon: <DollarSign className="size-4 shrink-0 text-primary" />, label: t('totalCost'), metric: metrics.total_cost },
+        { icon: <FileText className="size-4 shrink-0 text-primary" />, label: t('totalToken'), metric: metrics.total_token },
     ];
 
     const handleEnableChange = (checked: boolean) => {

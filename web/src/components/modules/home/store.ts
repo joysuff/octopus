@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-// 首页各处共用的统计维度: 金额, 次数, 词元。
-export type MetricKey = 'cost' | 'count' | 'tokens';
+// 首页各处共用的统计维度: 次数, 词元。
+export type MetricKey = 'count' | 'tokens';
 
 // 趋势图可选的时间周期, 单位为天。
 export type ChartPeriod = '1' | '7' | '30';
@@ -24,9 +24,9 @@ interface HomeViewState {
 export const useHomeViewStore = create<HomeViewState>()(
     persist(
         (set) => ({
-            channelRankSortMode: 'cost',
-            modelRankSortMode: 'cost',
-            chartMetricType: 'cost',
+            channelRankSortMode: 'count',
+            modelRankSortMode: 'count',
+            chartMetricType: 'count',
             chartPeriod: '1',
             isChannelNameHidden: false,
             setChannelRankSortMode: (value) => set({ channelRankSortMode: value }),
@@ -38,6 +38,15 @@ export const useHomeViewStore = create<HomeViewState>()(
         {
             name: 'home-view-options-storage',
             storage: createJSONStorage(() => localStorage),
+            // 旧版本默认按金额排序, 该维度已移除, 读取时统一回落到次数。
+            merge: (persisted, current) => {
+                const merged = { ...current, ...(persisted as Partial<HomeViewState>) };
+                const valid: MetricKey[] = ['count', 'tokens'];
+                if (!valid.includes(merged.channelRankSortMode)) merged.channelRankSortMode = 'count';
+                if (!valid.includes(merged.modelRankSortMode)) merged.modelRankSortMode = 'count';
+                if (!valid.includes(merged.chartMetricType)) merged.chartMetricType = 'count';
+                return merged;
+            },
             partialize: (state) => ({
                 channelRankSortMode: state.channelRankSortMode,
                 modelRankSortMode: state.modelRankSortMode,

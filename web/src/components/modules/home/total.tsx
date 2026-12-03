@@ -7,17 +7,24 @@ import {
     Bot,
     ArrowUpFromLine,
     Rewind,
-    DollarSign,
-    FastForward
+    Database,
+    FastForward,
+    Gauge,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStatsTotal } from '@/api/stats';
 import { AnimatedNumber } from '@/components/common/AnimatedNumber';
 
-// Total 展示累计的请求, 总量, 输入和输出四组指标卡片。
+// Total 展示累计的请求, 词元, 输入和输出四组指标卡片。
 export function Total() {
     const { data: stats } = useStatsTotal();
     const t = useTranslations('home.total');
+
+    // 百分比项没有现成的 format 结构, 统一构造成与 formatCount 同形的对象, 渲染分支不必区分。
+    const percent = (value: number | undefined) => ({
+        raw: value ?? 0,
+        formatted: { value: (value ?? 0).toFixed(1), unit: '%' },
+    });
 
     const cards = [
         {
@@ -33,7 +40,7 @@ export function Total() {
             headerIcon: ChartColumnBig,
             items: [
                 { label: t('totalToken'), metric: stats?.total_token, icon: Bot, bgColor: 'bg-chart-1/10' },
-                { label: t('totalCost'), metric: stats?.total_cost, icon: DollarSign, bgColor: 'bg-chart-2/10' },
+                { label: t('successRate'), metric: percent(stats?.success_rate), icon: Gauge, bgColor: 'bg-chart-2/10' },
             ],
         },
         {
@@ -41,7 +48,7 @@ export function Total() {
             headerIcon: ArrowDownToLine,
             items: [
                 { label: t('inputTokens'), metric: stats?.input_token, icon: Rewind, bgColor: 'bg-chart-3/10' },
-                { label: t('inputCost'), metric: stats?.input_cost, icon: DollarSign, bgColor: 'bg-chart-3/10' },
+                { label: t('cachedTokens'), metric: stats?.cached_token, icon: Database, bgColor: 'bg-chart-3/10' },
             ],
         },
         {
@@ -49,7 +56,7 @@ export function Total() {
             headerIcon: ArrowUpFromLine,
             items: [
                 { label: t('outputTokens'), metric: stats?.output_token, icon: FastForward, bgColor: 'bg-chart-4/10' },
-                { label: t('outputCost'), metric: stats?.output_cost, icon: DollarSign, bgColor: 'bg-chart-4/10' },
+                { label: t('avgTime'), metric: stats?.avg_wait_time, icon: Clock, bgColor: 'bg-chart-4/10' },
             ],
         },
     ];

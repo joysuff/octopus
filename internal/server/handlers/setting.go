@@ -63,13 +63,16 @@ func setSetting(c *gin.Context) {
 		return
 	}
 	switch setting.Key {
-	case model.SettingKeyModelInfoUpdateInterval:
-		hours, err := strconv.Atoi(setting.Value)
+	case model.SettingKeyStatsSaveInterval:
+		minutes, err := strconv.Atoi(setting.Value)
 		if err != nil {
 			resp.Error(c, http.StatusBadRequest, err.Error())
 			return
 		}
-		task.Update(string(setting.Key), time.Duration(hours)*time.Hour)
+		task.Update(task.TaskStatsSave, time.Duration(minutes)*time.Minute)
+	case model.SettingKeyLogRetentionDays:
+		// 缩短保留期后立即清理一次, 不必等下一个周期; 设为 0 时任务自身会跳过。
+		go op.RequestLogCleanupTask()
 	}
 	resp.Success(c, setting)
 }
@@ -123,19 +126,6 @@ func importDB(c *gin.Context) {
 		}
 	}
 
-	seenLLMNames := make(map[string]struct{}, len(dump.LLMInfos))
-	for i := range dump.LLMInfos {
-		dump.LLMInfos[i].Name = strings.ToLower(strings.TrimSpace(dump.LLMInfos[i].Name))
-		if dump.LLMInfos[i].Name == "" {
-			resp.Error(c, http.StatusBadRequest, "model price name cannot be empty")
-			return
-		}
-		if _, ok := seenLLMNames[dump.LLMInfos[i].Name]; ok {
-			resp.Error(c, http.StatusBadRequest, "duplicate model price: "+dump.LLMInfos[i].Name)
-			return
-		}
-		seenLLMNames[dump.LLMInfos[i].Name] = struct{}{}
-	}
 	for i := range dump.Groups {
 		if dump.Groups[i].Mode == "" {
 			dump.Groups[i].Mode = model.GroupModeManual
@@ -177,7 +167,6 @@ func decodeDBDump(body []byte, dump *model.DBDump) error {
 		len(dump.GroupItems) == 0 &&
 		len(dump.Settings) == 0 &&
 		len(dump.APIKeys) == 0 &&
-		len(dump.LLMInfos) == 0 &&
 		len(dump.StatsDaily) == 0 &&
 		len(dump.StatsHourly) == 0 &&
 		len(dump.StatsTotal) == 0 &&

@@ -1,0 +1,7 @@
+# 脚本与容器配置强制 LF, 避免 Windows 检出后进入镜像报 /bin/sh^M
+.gitattributes text eol=lf
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+.dockerignore text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf

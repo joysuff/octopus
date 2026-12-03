@@ -1,0 +1,13 @@
+# 构建上下文只需要源码，避免把依赖和本地产物传进 daemon。
+.git
+.github
+.workbuddy
+.vscode
+build
+data
+node_modules
+web/node_modules
+web/dist
+static/out
+*.exe
+*.log

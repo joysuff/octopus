@@ -1,10 +1,28 @@
 services:
   octopus:
-    image: bestrui/octopus
+    # 本地构建自家镜像（多阶段：容器内构建前端 + 后端），不再拉取上游镜像。
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # 版本号写进二进制，启动横幅和设置页都会显示；不传则显示 dev。
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    image: joysuff/octopus:${TAG:-local}
     ports:
-       - '8080:8080'
-    volumes:      
-       - '/path/to/data:/app/data'
+      - '8080:8080'
+    volumes:
+      - './data:/app/data'
+    environment:
+      # 容器内进程的用户/组，配合宿主机目录权限使用；保持 0 即以 root 运行。
+      - PUID=0
+      - PGID=0
     container_name: octopus
     restart: unless-stopped
-    network_mode: bridge
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

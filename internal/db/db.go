@@ -60,13 +60,13 @@ func InitDB(dbType, dsn string, debug bool) error {
 		&model.ChannelGrant{},
 		&model.Group{},
 		&model.GroupItem{},
-		&model.LLMInfo{},
 		&model.APIKey{},
 		&model.Setting{},
 		&model.StatsTotal{},
 		&model.StatsDaily{},
 		&model.StatsHourly{},
 		&model.StatsAPIKey{},
+		&model.RequestLog{},
 		&migrate.MigrationRecord{},
 	); err != nil {
 		return err

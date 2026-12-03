@@ -1,13 +1,14 @@
 package model
 
+// StatsMetrics 是一组可累加的调用统计指标。
+// 只记录 token 与请求维度, 不涉及费用: 本项目不计算也不展示费用。
 type StatsMetrics struct {
-	InputToken     int64   `json:"input_token" gorm:"bigint"`
-	OutputToken    int64   `json:"output_token" gorm:"bigint"`
-	InputCost      float64 `json:"input_cost" gorm:"type:real"`
-	OutputCost     float64 `json:"output_cost" gorm:"type:real"`
-	WaitTime       int64   `json:"wait_time" gorm:"bigint"`
-	RequestSuccess int64   `json:"request_success" gorm:"bigint"`
-	RequestFailed  int64   `json:"request_failed" gorm:"bigint"`
+	InputToken     int64 `json:"input_token" gorm:"bigint"`  // 输入 token 总量, 含命中缓存的部分。
+	CachedToken    int64 `json:"cached_token" gorm:"bigint"` // 输入 token 中命中提示缓存的部分。
+	OutputToken    int64 `json:"output_token" gorm:"bigint"` // 输出 token 总量。
+	WaitTime       int64 `json:"wait_time" gorm:"bigint"`    // 累计等待耗时, 单位毫秒。
+	RequestSuccess int64 `json:"request_success" gorm:"bigint"`
+	RequestFailed  int64 `json:"request_failed" gorm:"bigint"`
 }
 
 type StatsTotal struct {
@@ -34,10 +35,14 @@ type StatsAPIKey struct {
 // Add aggregates another StatsMetrics into the current one.
 func (s *StatsMetrics) Add(delta StatsMetrics) {
 	s.InputToken += delta.InputToken
+	s.CachedToken += delta.CachedToken
 	s.OutputToken += delta.OutputToken
-	s.InputCost += delta.InputCost
-	s.OutputCost += delta.OutputCost
 	s.WaitTime += delta.WaitTime
 	s.RequestSuccess += delta.RequestSuccess
 	s.RequestFailed += delta.RequestFailed
+}
+
+// IsZero 判断指标是否全为零, 供统计写入前跳过一次无意义的持久化。
+func (s StatsMetrics) IsZero() bool {
+	return s == StatsMetrics{}
 }

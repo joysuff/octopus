@@ -12,8 +12,9 @@ import (
 )
 
 // 渠道拆分为渠道, 凭据, 模型与渠道授权后导出结构变化, 版本随之递增;
-// 版本 5 起 api_keys.supported_models 由逗号分隔字符串改为 JSON 数组。
-const dbDumpVersion = 5
+// 版本 5 起 api_keys.supported_models 由逗号分隔字符串改为 JSON 数组;
+// 版本 6 起不再导出模型价格, 版本 5 的备份仍可导入, 其中的价格字段被忽略。
+const dbDumpVersion = 6
 
 // DBExportAll 导出完整数据库内容，包括所有统计数据。
 func DBExportAll(ctx context.Context) (*model.DBDump, error) {
@@ -41,9 +42,6 @@ func DBExportAll(ctx context.Context) (*model.DBDump, error) {
 	}
 	if err := conn.Find(&d.GroupItems).Error; err != nil {
 		return nil, fmt.Errorf("export group_items: %w", err)
-	}
-	if err := conn.Find(&d.LLMInfos).Error; err != nil {
-		return nil, fmt.Errorf("export llm_infos: %w", err)
 	}
 	if err := conn.Find(&d.APIKeys).Error; err != nil {
 		return nil, fmt.Errorf("export api_keys: %w", err)
@@ -73,7 +71,7 @@ func DBImportIncremental(ctx context.Context, dump *model.DBDump) (*model.DBImpo
 		return nil, fmt.Errorf("empty dump")
 	}
 
-	if dump.Version != 0 && dump.Version != dbDumpVersion {
+	if dump.Version != 0 && dump.Version != dbDumpVersion && dump.Version != dbDumpVersion-1 {
 		return nil, fmt.Errorf("unsupported dump version: %d", dump.Version)
 	}
 
@@ -100,7 +98,7 @@ func DBImportIncremental(ctx context.Context, dump *model.DBDump) (*model.DBImpo
 		for _, channel := range dump.Channels {
 			if err := tx.Model(&model.Channel{}).
 				Where("id = ?", channel.ID).
-				Select("input_token", "output_token", "input_cost", "output_cost", "wait_time", "request_success", "request_failed").
+				Select("input_token", "cached_token", "output_token", "wait_time", "request_success", "request_failed").
 				Updates(&channel).Error; err != nil {
 				return fmt.Errorf("import channel stats: %w", err)
 			}
@@ -129,11 +127,6 @@ func DBImportIncremental(ctx context.Context, dump *model.DBDump) (*model.DBImpo
 			return fmt.Errorf("import group_items: %w", err)
 		} else {
 			res.RowsAffected["group_items"] = n
-		}
-		if n, err := createUpsertAll(tx, dump.LLMInfos, []clause.Column{{Name: "name"}}); err != nil {
-			return fmt.Errorf("import llm_infos: %w", err)
-		} else {
-			res.RowsAffected["llm_infos"] = n
 		}
 		if n, err := createDoNothing(tx, dump.APIKeys); err != nil {
 			return fmt.Errorf("import api_keys: %w", err)

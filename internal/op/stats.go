@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bestruirui/octopus/internal/db"
@@ -22,7 +23,17 @@ var statsTotalCache model.StatsTotal
 var statsTotalCacheLock sync.RWMutex
 
 var statsHourlyCache [24]model.StatsHourly
+var statsHourlyCacheDirty [24]bool // 该小时自上次写库以来是否有增量。
 var statsHourlyCacheLock sync.RWMutex
+
+// 各统计维度的变更代号: 累加时自增, 写库成功后比对代号即可判断期间是否有新数据,
+// 避免"写库期间刚到的新增量"被误标为已持久化。
+var statsHourlyGen atomic.Uint64
+
+// 上一次成功写库的数值, 用来跳过没有变化的整行覆写。
+var statsSavedLock sync.Mutex
+var statsSavedTotal model.StatsMetrics
+var statsSavedDaily model.StatsDaily
 
 var channelStatsNeedUpdate = make(map[int]struct{}) // 等待持久化的渠道 ID。
 var channelStatsNeedUpdateLock sync.Mutex           // 保护渠道统计累加和待写集合。
@@ -52,6 +63,12 @@ func StatsSaveDBTask() {
 }
 
 func StatsSaveDB(ctx context.Context) error {
+	return persistStats(ctx)
+}
+
+// persistStats 把内存中的统计增量写入数据库。
+// 没有任何变化时直接返回, 空闲期不再反复整行覆写统计表。
+func persistStats(ctx context.Context) error {
 	statsTotalCacheLock.RLock()
 	totalSnap := statsTotalCache
 	statsTotalCacheLock.RUnlock()
@@ -65,18 +82,77 @@ func StatsSaveDB(ctx context.Context) error {
 
 	statsHourlyCacheLock.RLock()
 	hourlyAll := statsHourlyCache
+	hourlyDirty := statsHourlyCacheDirty
 	statsHourlyCacheLock.RUnlock()
+	hourlyGen := statsHourlyGen.Load()
 
 	channelIDs := drainDirtySet(&channelStatsNeedUpdateLock, channelStatsNeedUpdate)
 	modelIDs := drainDirtySet(&channelModelStatsNeedUpdateLock, channelModelStatsNeedUpdate)
 	keyIDs := drainDirtySet(&channelKeyStatsNeedUpdateLock, channelKeyStatsNeedUpdate)
 	apiKeyIDs := drainDirtySet(&statsAPIKeyCacheNeedUpdateLock, statsAPIKeyCacheNeedUpdate)
 
-	if err := persistStatsSnapshots(ctx, totalSnap, dailySnap, hourlyAll, channelIDs, modelIDs, keyIDs, apiKeyIDs); err != nil {
+	statsSavedLock.Lock()
+	writeTotal := totalSnap.StatsMetrics != (model.StatsMetrics{}) && totalSnap.StatsMetrics != statsSavedTotal
+	writeDaily := dailySnap.Date != "" &&
+		dailySnap.StatsMetrics != (model.StatsMetrics{}) &&
+		(dailySnap.Date != statsSavedDaily.Date || dailySnap.StatsMetrics != statsSavedDaily.StatsMetrics)
+	statsSavedLock.Unlock()
+	hourlyRows := pickDirtyHourlyRows(hourlyAll, hourlyDirty)
+
+	if !writeTotal && !writeDaily && len(hourlyRows) == 0 &&
+		len(channelIDs) == 0 && len(modelIDs) == 0 && len(keyIDs) == 0 && len(apiKeyIDs) == 0 {
+		return nil
+	}
+
+	if err := persistStatsSnapshots(ctx, totalSnap, dailySnap, writeTotal, writeDaily, hourlyRows, channelIDs, modelIDs, keyIDs, apiKeyIDs); err != nil {
 		restoreStatsDirty(channelIDs, modelIDs, keyIDs, apiKeyIDs)
 		return err
 	}
+
+	// 每小时行全部写入成功后, 若无新的增量则清掉脏标记, 下一轮不再重复写同一批行。
+	if statsHourlyGen.Load() == hourlyGen {
+		statsHourlyCacheLock.Lock()
+		if statsHourlyGen.Load() == hourlyGen {
+			statsHourlyCacheDirty = [24]bool{}
+		}
+		statsHourlyCacheLock.Unlock()
+	}
+	if writeTotal || writeDaily {
+		statsSavedLock.Lock()
+		if writeTotal {
+			statsSavedTotal = totalSnap.StatsMetrics
+		}
+		if writeDaily {
+			statsSavedDaily = dailySnap
+		}
+		statsSavedLock.Unlock()
+	}
 	return nil
+}
+
+// pickDirtyHourlyRows 取出本次需要写库的小时行。
+// 只写有增量的小时, 并补写跨天时仍留在缓存中的昨日尾段, 避免午夜前后的增量丢失。
+func pickDirtyHourlyRows(hourlyAll [24]model.StatsHourly, dirty [24]bool) []model.StatsHourly {
+	now := time.Now()
+	todayDate := now.Format("20060102")
+	yesterdayDate := now.AddDate(0, 0, -1).Format("20060102")
+	currentHour := now.Hour()
+
+	rows := make([]model.StatsHourly, 0, 24)
+	for hour := 0; hour < 24; hour++ {
+		if !dirty[hour] {
+			continue
+		}
+		row := hourlyAll[hour]
+		switch {
+		case row.Date == todayDate:
+			rows = append(rows, row)
+		case row.Date == yesterdayDate && hour > currentHour:
+			// 昨日尚未写库的尾部小时, 补写后缓存会随新一天再次覆盖, 不会重复写入。
+			rows = append(rows, row)
+		}
+	}
+	return rows
 }
 
 // drainDirtySet 取出并清空一个待写集合。
@@ -112,7 +188,9 @@ func persistStatsSnapshots(
 	ctx context.Context,
 	totalSnap model.StatsTotal,
 	dailySnap model.StatsDaily,
-	hourlyAll [24]model.StatsHourly,
+	writeTotal bool,
+	writeDaily bool,
+	hourlyRows []model.StatsHourly,
 	channelIDs []int,
 	modelIDs []int,
 	keyIDs []int,
@@ -120,25 +198,21 @@ func persistStatsSnapshots(
 ) error {
 	dbConn := db.GetDB().WithContext(ctx)
 
-	if result := dbConn.Save(&totalSnap); result.Error != nil {
-		return result.Error
-	}
-	if result := dbConn.Save(&dailySnap); result.Error != nil {
-		return result.Error
-	}
-
-	todayDate := time.Now().Format("20060102")
-	hourlyStats := make([]model.StatsHourly, 0, 24)
-	for hour := 0; hour < 24; hour++ {
-		if hourlyAll[hour].Date == todayDate {
-			hourlyStats = append(hourlyStats, hourlyAll[hour])
+	if writeTotal {
+		if result := dbConn.Save(&totalSnap); result.Error != nil {
+			return result.Error
 		}
 	}
-	if len(hourlyStats) > 0 {
+	if writeDaily {
+		if result := dbConn.Save(&dailySnap); result.Error != nil {
+			return result.Error
+		}
+	}
+	if len(hourlyRows) > 0 {
 		if result := dbConn.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "hour"}},
 			UpdateAll: true,
-		}).Create(&hourlyStats); result.Error != nil {
+		}).Create(&hourlyRows); result.Error != nil {
 			return result.Error
 		}
 	}
@@ -150,7 +224,7 @@ func persistStatsSnapshots(
 		}
 		if result := dbConn.Model(&model.Channel{}).
 			Where("id = ?", channel.ID).
-			Select("input_token", "output_token", "input_cost", "output_cost", "wait_time", "request_success", "request_failed").
+			Select("input_token", "cached_token", "output_token", "wait_time", "request_success", "request_failed").
 			Updates(&channel); result.Error != nil {
 			return result.Error
 		}
@@ -163,7 +237,7 @@ func persistStatsSnapshots(
 		}
 		if result := dbConn.Model(&model.ChannelModel{}).
 			Where("id = ?", channelModel.ID).
-			Select("input_token", "output_token", "input_cost", "output_cost", "wait_time", "request_success", "request_failed").
+			Select("input_token", "cached_token", "output_token", "wait_time", "request_success", "request_failed").
 			Updates(&channelModel); result.Error != nil {
 			return result.Error
 		}
@@ -176,7 +250,7 @@ func persistStatsSnapshots(
 		}
 		if result := dbConn.Model(&model.ChannelKey{}).
 			Where("id = ?", channelKey.ID).
-			Select("input_token", "output_token", "input_cost", "output_cost", "wait_time", "request_success", "request_failed").
+			Select("input_token", "cached_token", "output_token", "wait_time", "request_success", "request_failed").
 			Updates(&channelKey); result.Error != nil {
 			return result.Error
 		}
@@ -195,30 +269,6 @@ func persistStatsSnapshots(
 	return nil
 }
 
-func statsSaveDBWithDailyOverride(ctx context.Context, dailyOverride model.StatsDaily) error {
-	statsTotalCacheLock.RLock()
-	totalSnap := statsTotalCache
-	statsTotalCacheLock.RUnlock()
-	if totalSnap.ID == 0 {
-		totalSnap.ID = 1
-	}
-
-	statsHourlyCacheLock.RLock()
-	hourlyAll := statsHourlyCache
-	statsHourlyCacheLock.RUnlock()
-
-	channelIDs := drainDirtySet(&channelStatsNeedUpdateLock, channelStatsNeedUpdate)
-	modelIDs := drainDirtySet(&channelModelStatsNeedUpdateLock, channelModelStatsNeedUpdate)
-	keyIDs := drainDirtySet(&channelKeyStatsNeedUpdateLock, channelKeyStatsNeedUpdate)
-	apiKeyIDs := drainDirtySet(&statsAPIKeyCacheNeedUpdateLock, statsAPIKeyCacheNeedUpdate)
-
-	if err := persistStatsSnapshots(ctx, totalSnap, dailyOverride, hourlyAll, channelIDs, modelIDs, keyIDs, apiKeyIDs); err != nil {
-		restoreStatsDirty(channelIDs, modelIDs, keyIDs, apiKeyIDs)
-		return err
-	}
-	return nil
-}
-
 func StatsDailyUpdate(ctx context.Context, metrics model.StatsMetrics) error {
 	today := time.Now().Format("20060102")
 
@@ -234,7 +284,19 @@ func StatsDailyUpdate(ctx context.Context, metrics model.StatsMetrics) error {
 	statsDailyCache.StatsMetrics.Add(metrics)
 	statsDailyCacheLock.Unlock()
 
-	return statsSaveDBWithDailyOverride(ctx, prevDaily)
+	// 跨天时只补写上一日那一行, 不必连带整批统计一起落库。
+	if prevDaily.Date == "" || prevDaily.StatsMetrics == (model.StatsMetrics{}) {
+		return nil
+	}
+	return StatsSaveDBDaily(ctx, prevDaily)
+}
+
+// StatsSaveDBDaily 把指定的每日统计整行写库, 供跨天补写上一日使用。
+func StatsSaveDBDaily(ctx context.Context, daily model.StatsDaily) error {
+	if err := db.GetDB().WithContext(ctx).Save(&daily).Error; err != nil {
+		return fmt.Errorf("save daily stats: %w", err)
+	}
+	return nil
 }
 
 func StatsTotalUpdate(metrics model.StatsMetrics) error {
@@ -250,7 +312,7 @@ func StatsTotalUpdate(metrics model.StatsMetrics) error {
 func StatsHourlyUpdate(metrics model.StatsMetrics) error {
 	now := time.Now()
 	nowHour := now.Hour()
-	todayDate := time.Now().Format("20060102")
+	todayDate := now.Format("20060102")
 
 	statsHourlyCacheLock.Lock()
 	defer statsHourlyCacheLock.Unlock()
@@ -263,6 +325,8 @@ func StatsHourlyUpdate(metrics model.StatsMetrics) error {
 	}
 
 	statsHourlyCache[nowHour].StatsMetrics.Add(metrics)
+	statsHourlyCacheDirty[nowHour] = true
+	statsHourlyGen.Add(1)
 	return nil
 }
 
@@ -370,7 +434,7 @@ func StatsAPIKeyList() []model.StatsAPIKey {
 func StatsHourlyGet() []model.StatsHourly {
 	now := time.Now()
 	currentHour := now.Hour()
-	todayDate := time.Now().Format("20060102")
+	todayDate := now.Format("20060102")
 
 	statsHourlyCacheLock.RLock()
 	defer statsHourlyCacheLock.RUnlock()
@@ -457,6 +521,7 @@ func statsRefreshCache(ctx context.Context) error {
 
 	statsHourlyCacheLock.Lock()
 	statsHourlyCache = [24]model.StatsHourly{}
+	statsHourlyCacheDirty = [24]bool{}
 	for _, v := range loadedHourly {
 		if v.Hour >= 0 && v.Hour < 24 {
 			statsHourlyCache[v.Hour] = v
