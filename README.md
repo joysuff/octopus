@@ -66,11 +66,17 @@ docker run -d --name octopus \
 
 > 💡 容器内进程默认以 root 运行，可用 `PUID` / `PGID` 环境变量指定用户，配合宿主机目录权限使用。
 
-构建时如果报 `resolve image config for docker-image://docker.io/docker/dockerfile` 或 `auth.docker.io ... i/o timeout`，是拉不到基础镜像（Docker Hub 在国内经常不通），任选一种方式：
+构建时如果报下面这类错误，是拉不到基础镜像（Docker Hub 在国内常被 DNS 污染，解析到不存在的 IPv4/IPv6 地址后一直等到超时），任选一种方式：
+
+```
+failed to fetch anonymous token ... auth.docker.io ... i/o timeout
+load metadata for docker.io/library/golang:...: dial tcp [2a03:...]:443: i/o timeout
+```
 
 ```bash
 # 方式一：让基础镜像走镜像站（推荐，不改 Docker 配置）
 REGISTRY_MIRROR=docker.m.daocloud.io ./scripts/docker-build.sh
+# 可选镜像站：docker.m.daocloud.io / docker.1ms.run / mirror.ccs.tencentyun.com
 # compose 同理
 NODE_IMAGE=docker.m.daocloud.io/library/node:22-alpine \
 GOLANG_IMAGE=docker.m.daocloud.io/library/golang:1.26-alpine \
@@ -81,9 +87,22 @@ docker compose build
 # /etc/docker/daemon.json
 # { "registry-mirrors": ["https://docker.m.daocloud.io"] }
 systemctl restart docker
+
+# 方式三：让 dockerd 自己走代理（有可用代理时最彻底）
+# /etc/systemd/system/docker.service.d/proxy.conf
+# [Service]
+# Environment="HTTP_PROXY=http://<代理地址>:7890"
+# Environment="HTTPS_PROXY=http://<代理地址>:7890"
+# Environment="NO_PROXY=localhost,127.0.0.1,::1,192.168.0.0/16,172.17.0.0/16"
+systemctl daemon-reload && systemctl restart docker
 ```
 
+> ⚠️ `daemon.json` 里的 `"proxies"` **不能**解决这个问题：它只影响容器内部的环境变量（且需 Docker 23.0+），
+> BuildKit 解析基础镜像元数据时并不读它。要让 pull 和 build 走代理，必须用方式三把环境变量加给 dockerd 进程。
+> 关闭主机 IPv6 也没有用：Docker Hub 的 IPv4 地址同样被污染，只是把 30 秒超时变成立刻失败。
+
 如果 `apk add` 也卡住，再加 `APK_MIRROR=https://mirrors.aliyun.com`（或 `https://mirrors.tuna.tsinghua.edu.cn`）。
+
 
 
 ### 🛠️ 源码运行
