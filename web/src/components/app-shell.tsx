@@ -3,7 +3,9 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'use-intl';
+import { LogOut } from 'lucide-react';
 import Logo from '@/components/modules/logo';
+import { useLogout } from '@/api/user';
 import { NAV_ITEMS, useAppStore } from '@/stores/app';
 import { preloadPage } from '@/lib/page-preload';
 import { cn } from '@/lib/utils';
@@ -14,6 +16,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
     const direction = useAppStore((state) => state.direction);
     const setCurrentPage = useAppStore((state) => state.setCurrentPage);
     const t = useTranslations('navbar');
+    const logout = useLogout();
     const activeIndex = NAV_ITEMS.findIndex((route) => route.id === currentPage); // activeIndex 表示选中项在 Dock 中的位置。
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null); // hoveredIndex 表示当前悬浮项的位置。
     const [isNavHovered, setIsNavHovered] = useState(false); // isNavHovered 表示悬浮背景是否显示。
@@ -93,6 +96,22 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                             </button>
                         );
                     })}
+
+                    {/* 退出登录: 与导航项之间用分隔线隔开, 移动端为竖线、桌面端为横线 */}
+                    <span
+                        aria-hidden="true"
+                        className="mx-0.5 h-8 w-px shrink-0 bg-sidebar-border md:mx-0 md:my-0.5 md:h-px md:w-8"
+                    />
+                    <button
+                        type="button"
+                        aria-label={t('logout')}
+                        title={t('logout')}
+                        disabled={logout.isPending}
+                        onClick={() => logout.mutate()}
+                        className="relative z-20 flex size-10 items-center justify-center rounded-2xl p-2 text-sidebar-foreground/60 transition-[color,scale] duration-150 ease-linear hover:scale-110 hover:bg-destructive/10 hover:text-destructive active:scale-95 disabled:opacity-50 md:size-12 md:p-3"
+                    >
+                        <LogOut strokeWidth={2} />
+                    </button>
                 </nav>
             </div>
 

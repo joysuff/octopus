@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { apiRequest, apiUnauthorizedEvent, setAPIKey } from './client';
+import { apiRequest, apiUnauthorizedEvent, queryClient, setAPIKey } from './client';
 
 /**
  * 用户登录请求
@@ -91,11 +91,15 @@ export const useAuthStore = create<AuthState>()(
                     isLoading: false
                 });
                 if (typeof document !== 'undefined') {
-                    const cookiePath = new URL('./', document.baseURI).pathname; // 当前应用所在目录对应的 Cookie 路径。
-                    document.cookie = `auth=; Max-Age=0; Path=${cookiePath}; SameSite=Lax`;
-                    // 反向代理重写 Cookie Path 时也可省略目录末尾的斜杠。
+                    // 登录接口签发的 Cookie 固定是 Path=/, 必须按同一路径清理;
+                    // 反向代理的子路径部署下再加一次应用目录, 兼顾被重写过的场景。
+                    const cookiePath = new URL('./', document.baseURI).pathname;
+                    document.cookie = 'auth=; Max-Age=0; Path=/; SameSite=Lax';
                     if (cookiePath !== '/') {
-                        document.cookie = `auth=; Max-Age=0; Path=${cookiePath.slice(0, -1)}; SameSite=Lax`;
+                        document.cookie = `auth=; Max-Age=0; Path=${cookiePath}; SameSite=Lax`;
+                        if (cookiePath.length > 1) {
+                            document.cookie = `auth=; Max-Age=0; Path=${cookiePath.slice(0, -1)}; SameSite=Lax`;
+                        }
                     }
                 }
             }
@@ -134,6 +138,33 @@ export function useLogin() {
         },
         onSuccess: () => {
             setAuth();
+        },
+    });
+}
+
+/**
+ * 退出登录 Hook
+ *
+ * 先请求后端清掉 HttpOnly 之外的登录 Cookie, 再无条件清理本地状态:
+ * 网络异常或凭证已过期时也要能回到登录页，因此不依赖请求成功。
+ *
+ * @example
+ * const logout = useLogout();
+ * logout.mutate();
+ */
+export function useLogout() {
+    const logout = useAuthStore((state) => state.logout);
+
+    return useMutation({
+        mutationFn: () =>
+            apiRequest<string>('/api/v1/user/logout', {
+                method: 'POST',
+                body: {},
+                dispatchUnauthorized: false,
+            }),
+        onSettled: () => {
+            queryClient.removeQueries(); // 丢弃上一个身份的查询缓存, 避免重新登录后先闪出旧数据。
+            logout();
         },
     });
 }

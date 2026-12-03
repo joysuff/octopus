@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { User, KeyRound, Lock, Eye, EyeOff, Pencil, Check, X, Loader } from 'lucide-react';
+import { User, KeyRound, Lock, Eye, EyeOff, Pencil, Check, X, Loader, LogOut } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Input } from '@/components/ui/input';
-import { useChangeUsername, useChangePassword, useAuth } from '@/api/user';
+import { useChangeUsername, useChangePassword, useLogout } from '@/api/user';
 import { toast } from 'sonner';
 
 /** 密码输入框，附带显示/隐藏切换 */
@@ -45,7 +45,7 @@ function PasswordInput({
 /** 修改用户名的弹出表单，成功后延迟登出 */
 function UsernameForm({ onClose }: { onClose: () => void }) {
     const t = useTranslations('setting');
-    const { logout } = useAuth();
+    const logout = useLogout();
     const changeUsername = useChangeUsername();
     const [newUsername, setNewUsername] = useState('');
 
@@ -62,7 +62,7 @@ function UsernameForm({ onClose }: { onClose: () => void }) {
                 onSuccess: () => {
                     toast.success(t('account.username.success'));
                     onClose();
-                    setTimeout(() => logout(), 1000);
+                    setTimeout(() => logout.mutate(), 1000);
                 },
                 onError: () => toast.error(t('account.username.failed')),
             }
@@ -111,7 +111,7 @@ function UsernameForm({ onClose }: { onClose: () => void }) {
 /** 修改密码的弹出表单，成功后延迟登出 */
 function PasswordForm({ onClose }: { onClose: () => void }) {
     const t = useTranslations('setting');
-    const { logout } = useAuth();
+    const logout = useLogout();
     const changePassword = useChangePassword();
     const [oldPassword, setOldPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -142,7 +142,7 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
                 onSuccess: () => {
                     toast.success(t('account.password.success'));
                     onClose();
-                    setTimeout(() => logout(), 1000);
+                    setTimeout(() => logout.mutate(), 1000);
                 },
                 onError: () => toast.error(t('account.password.failed')),
             }
@@ -200,6 +200,7 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
 
 export function SettingAccount() {
     const t = useTranslations('setting');
+    const logout = useLogout();
     // 当前展开的表单, 为空时仅显示两行入口
     const [editing, setEditing] = useState<'username' | 'password' | null>(null);
 
@@ -252,6 +253,20 @@ export function SettingAccount() {
                 >
                     <Pencil className="size-4" />
                 </motion.button>
+            </div>
+
+            {/* 退出登录 */}
+            <div className="space-y-2 border-t border-border/60 pt-5">
+                <button
+                    type="button"
+                    onClick={() => logout.mutate()}
+                    disabled={logout.isPending || editing !== null}
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-destructive/30 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 active:scale-[0.99] disabled:opacity-50"
+                >
+                    <LogOut className="size-4" />
+                    {t('account.logout')}
+                </button>
+                <p className="text-xs text-muted-foreground">{t('account.logoutHint')}</p>
             </div>
         </div>
     );
