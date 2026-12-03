@@ -43,7 +43,8 @@
         "group": "分组",
         "model": "价格",
         "log": "日志",
-        "setting": "设置"
+        "setting": "设置",
+        "logout": "退出登录"
     },
     "toolbar": {
         "hideChannelName": "模糊渠道名称",
@@ -236,7 +237,9 @@
                 "change": "修改密码",
                 "success": "密码修改成功",
                 "failed": "密码修改失败"
-            }
+            },
+            "logout": "退出登录",
+            "logoutHint": "退出后需要重新登录, 密钥登录可在登录页切换"
         },
         "info": {
             "title": "版本信息",
@@ -269,7 +272,7 @@
         },
         "logRetention": {
             "label": "日志保留天数",
-            "hint": "超过该天数的日志会被自动清理, 填 0 表示永久保留",
+            "hint": "只保留最近 N 天（含今天）的日志，更早的日志会被自动删除，填 0 表示永久保留",
             "placeholder": "输入保留天数"
         },
         "saveFailed": "设置保存失败"

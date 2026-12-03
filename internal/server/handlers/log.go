@@ -99,12 +99,7 @@ func clearLog(c *gin.Context) {
 
 // cleanupRequestLog 按当前保留天数清理过期日志, 供设置页手动触发。
 func cleanupRequestLog(c *gin.Context) {
-	days := op.RequestLogRetentionDays()
-	if days <= 0 {
-		resp.Success(c, gin.H{"deleted": 0, "retention": 0})
-		return
-	}
-	deleted, err := op.RequestLogDeleteBefore(c.Request.Context(), time.Now().AddDate(0, 0, -days))
+	deleted, days, err := op.RequestLogCleanup(c.Request.Context())
 	if err != nil {
 		resp.Error(c, http.StatusInternalServerError, err.Error())
 		return

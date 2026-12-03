@@ -479,14 +479,35 @@ func RequestLogRetentionDays() int {
 	return days
 }
 
+// requestLogCutoff 计算清理截止时间, 早于该时间的日志会被删除。
+// 保留期按自然日计算: 保留最近 N 个自然日(含今天), 因此截止点是今天零点回退 N-1 天。
+// 固定到零点后, 清理结果只随日期变化, 与任务在一天内的哪个时刻执行无关。
+func requestLogCutoff(days int) time.Time {
+	now := time.Now()
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return midnight.AddDate(0, 0, -(days - 1))
+}
+
+// RequestLogCleanup 按保留天数清理过期日志, 返回删除条数与生效的保留天数(0 表示永久保留)。
+func RequestLogCleanup(ctx context.Context) (int64, int, error) {
+	days := RequestLogRetentionDays()
+	if days <= 0 {
+		return 0, 0, nil
+	}
+	deleted, err := RequestLogDeleteBefore(ctx, requestLogCutoff(days))
+	if err != nil {
+		return 0, days, err
+	}
+	return deleted, days, nil
+}
+
 // RequestLogCleanupTask 按保留天数清理过期日志, 由定时任务调用。
 func RequestLogCleanupTask() {
 	days := RequestLogRetentionDays()
 	if days <= 0 {
 		return
 	}
-	// 只保留到当天零点, 使"保留 N 天"覆盖完整的 N 个自然日。
-	cutoff := time.Now().AddDate(0, 0, -days)
+	cutoff := requestLogCutoff(days)
 	deleted, err := RequestLogDeleteBefore(context.Background(), cutoff)
 	if err != nil {
 		log.Errorf("request log cleanup failed: %v", err)

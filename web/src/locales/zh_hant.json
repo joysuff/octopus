@@ -43,7 +43,8 @@
         "group": "分組",
         "model": "價格",
         "log": "日誌",
-        "setting": "設定"
+        "setting": "設定",
+        "logout": "登出"
     },
     "toolbar": {
         "hideChannelName": "模糊渠道名稱",
@@ -236,7 +237,9 @@
                 "change": "修改密碼",
                 "success": "密碼修改成功",
                 "failed": "密碼修改失敗"
-            }
+            },
+            "logout": "登出",
+            "logoutHint": "登出後需要重新登入, 密鑰登入可在登入頁切換"
         },
         "info": {
             "title": "版本資訊",
@@ -269,7 +272,7 @@
         },
         "logRetention": {
             "label": "日誌保留天數",
-            "hint": "超過該天數的日誌會被自動清理, 填 0 表示永久保留",
+            "hint": "只保留最近 N 天（含今天）的日誌，更早的日誌會被自動刪除，填 0 表示永久保留",
             "placeholder": "輸入保留天數"
         },
         "saveFailed": "設定儲存失敗"

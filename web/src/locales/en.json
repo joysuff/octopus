@@ -43,7 +43,8 @@
         "group": "Group",
         "model": "Price",
         "log": "Log",
-        "setting": "Setting"
+        "setting": "Setting",
+        "logout": "Sign out"
     },
     "toolbar": {
         "hideChannelName": "Blur channel names",
@@ -236,7 +237,9 @@
                 "change": "Change Password",
                 "success": "Password changed successfully",
                 "failed": "Failed to change password"
-            }
+            },
+            "logout": "Sign out",
+            "logoutHint": "You will need to sign in again; API key sign-in is available on the login page"
         },
         "info": {
             "title": "Version Info",
@@ -269,7 +272,7 @@
         },
         "logRetention": {
             "label": "Log Retention (days)",
-            "hint": "Logs older than this are deleted automatically. 0 keeps them forever.",
+            "hint": "Keep only the last N days (including today) of logs; older entries are deleted automatically. 0 keeps them forever.",
             "placeholder": "Enter days"
         },
         "saveFailed": "Failed to save setting"
