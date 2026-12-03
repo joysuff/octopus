@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 )
@@ -53,8 +54,11 @@ func migrateDropCostData(db *gorm.DB) error {
 	}
 
 	// 价格同步任务的配置项随之失效, 一并删除。
+	// key 是 MySQL 的保留字, 必须按方言加引号, 否则 WHERE key = ? 在 MariaDB 上会直接语法错误。
 	if db.Migrator().HasTable("settings") {
-		if err := db.Where("key = ?", "model_info_update_interval").
+		var quotedKey strings.Builder
+		db.Dialector.QuoteTo(&quotedKey, "key")
+		if err := db.Where(quotedKey.String()+" = ?", "model_info_update_interval").
 			Delete(&migrationSettingRow{}).Error; err != nil {
 			return fmt.Errorf("failed to drop model_info_update_interval setting: %w", err)
 		}
@@ -74,8 +78,18 @@ func dropColumnRaw(db *gorm.DB, table, column string) error {
 	if !hasPhysicalColumn(db, table, column) {
 		return nil
 	}
-	if err := db.Exec(fmt.Sprintf(`ALTER TABLE %q DROP COLUMN %q`, table, column)).Error; err != nil {
+	if err := db.Exec(dropColumnStatement(db.Dialector.Name(), table, column)).Error; err != nil {
 		return fmt.Errorf("failed to drop %s.%s: %w", table, column, err)
 	}
 	return nil
+}
+
+// dropColumnStatement 按方言选择标识符引号:
+// MySQL/MariaDB 默认 sql_mode 不含 ANSI_QUOTES, 双引号是字符串而非标识符, 必须用反引号。
+// 表名与列名都来自本文件的常量, 不涉及外部输入。
+func dropColumnStatement(dialect, table, column string) string {
+	if dialect == "mysql" {
+		return fmt.Sprintf("ALTER TABLE `%s` DROP COLUMN `%s`", table, column)
+	}
+	return fmt.Sprintf(`ALTER TABLE "%s" DROP COLUMN "%s"`, table, column)
 }

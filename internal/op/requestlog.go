@@ -45,8 +45,8 @@ func RequestLogEnqueue(entry *model.RequestLog) {
 	if entry == nil {
 		return
 	}
-	entry.RequestBody = truncateLogBody(entry.RequestBody)
-	entry.ResponseBody = truncateLogBody(entry.ResponseBody)
+	entry.RequestBody = model.TextBody(truncateLogBody(string(entry.RequestBody)))
+	entry.ResponseBody = model.TextBody(truncateLogBody(string(entry.ResponseBody)))
 	if requestLogQueue == nil {
 		// 未初始化时直接落库, 保证早期请求也有记录。
 		requestLogPersist([]*model.RequestLog{entry})
@@ -238,7 +238,7 @@ func RequestLogBodies(ctx context.Context, requestID uint64) (requestBody, respo
 	if err != nil {
 		return "", ""
 	}
-	return entry.RequestBody, entry.ResponseBody
+	return string(entry.RequestBody), string(entry.ResponseBody)
 }
 
 // logSummaryRow 承接一次聚合查询的结果。
@@ -368,7 +368,9 @@ func RequestLogSummary(ctx context.Context, filter model.LogQuery) (*model.LogSu
 	summary.ByModel = toLogBuckets(modelBuckets)
 	summary.ByChannel = toLogBuckets(channelBuckets)
 
-	// 按天聚合交给数据库: 三种方言都支持 DATE(), SQLite 的函数名大小写不敏感。
+	// 按天聚合交给数据库, 但日期表达式必须按方言选:
+	// MySQL 在 parseTime=True 下把 DATE() 的结果扫成 time.Time, 再转字符串会变成 RFC3339, 前端拿到就不是 yyyyMMdd 了。
+	dayExpr := logDayExpression(db.GetDB().Dialector.Name())
 	type dayRow struct {
 		Date       string
 		Requests   int64
@@ -380,16 +382,16 @@ func RequestLogSummary(ctx context.Context, filter model.LogQuery) (*model.LogSu
 	}
 	days := make([]dayRow, 0)
 	if err := requestLogQuery(ctx, filter, false).
-		Select(`
-			DATE(started_at) AS date,
+		Select(fmt.Sprintf(`
+			%s AS date,
 			COUNT(*) AS requests,
 			COALESCE(SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END), 0) AS success,
 			COALESCE(SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END), 0) AS failed,
 			COALESCE(SUM(prompt_tokens), 0) AS input,
 			COALESCE(SUM(completion_tokens), 0) AS output,
 			COALESCE(SUM(duration), 0) AS wait_time_ns
-		`).
-		Group("DATE(started_at)").Order("date ASC").Limit(400).
+		`, dayExpr)).
+		Group(dayExpr).Order("date ASC").Limit(400).
 		Scan(&days).Error; err != nil {
 		return nil, fmt.Errorf("summarize request logs by day: %w", err)
 	}
@@ -492,5 +494,19 @@ func RequestLogCleanupTask() {
 	}
 	if deleted > 0 {
 		log.Infof("request log cleanup removed %d entries older than %s", deleted, cutoff.Format(time.RFC3339))
+	}
+}
+
+// logDayExpression 返回按天分组的日期表达式, 统一产出 YYYY-MM-DD 字符串。
+// SQLite 的 DATE() 与 MySQL 的 DATE_FORMAT() 都返回字符串, 只有 MySQL 需要显式格式化;
+// PostgreSQL 没有 DATE() 函数, 用 to_char。
+func logDayExpression(dialect string) string {
+	switch dialect {
+	case "mysql":
+		return "DATE_FORMAT(started_at, '%Y-%m-%d')"
+	case "postgres", "postgresql":
+		return "to_char(started_at, 'YYYY-MM-DD')"
+	default:
+		return "DATE(started_at)"
 	}
 }

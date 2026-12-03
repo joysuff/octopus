@@ -1,6 +1,23 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
+)
+
+// TextBody 是大正文列的类型: MySQL 的 TEXT 上限只有 64KB, 达不到日志 512KB 的截断长度,
+// 写入时会报 Data too long; 因此该方言下改用 LONGTEXT, 其余方言仍然是 TEXT。
+type TextBody string
+
+// GormDBDataType 让同一份模型在不同方言下落成合适的列类型。
+func (TextBody) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
+	if db.Dialector.Name() == "mysql" {
+		return "LONGTEXT"
+	}
+	return "TEXT"
+}
 
 // RequestLog 是已完成请求的持久化记录。
 // 进程内状态只保留最近少量请求供实时流展示, 历史查询一律走这张表。
@@ -32,8 +49,8 @@ type RequestLog struct {
 	TargetModel        string    `json:"target_model" gorm:"size:255;index:idx_request_log_target_model"` // 最终请求上游的模型名称。
 	TargetProtocol     uint8     `json:"target_protocol"`                                                 // 最终一轮上游协议位。
 	Error              string    `json:"error" gorm:"type:text"`                                          // 终态错误原因, 成功时为空。
-	RequestBody        string    `json:"-" gorm:"type:text"`                                              // 客户端原始请求体, 只在详情接口返回。
-	ResponseBody       string    `json:"-" gorm:"type:text"`                                              // 聚合后的最终响应体, 只在详情接口返回。
+	RequestBody        TextBody  `json:"-"`                                                               // 客户端原始请求体, 只在详情接口返回。
+	ResponseBody       TextBody  `json:"-"`                                                               // 聚合后的最终响应体, 只在详情接口返回。
 }
 
 // TableName 固定表名, 避免复数化规则把 RequestLog 变成 request_logs 之外的形状。
@@ -43,8 +60,8 @@ func (RequestLog) TableName() string { return "request_logs" }
 // 正文在列表接口里一律不返回, 只有这里显式暴露, 以免分页查询拖动大字段。
 type RequestLogDetail struct {
 	RequestLog
-	RequestBody  string `json:"request_body"`  // 客户端原始请求体。
-	ResponseBody string `json:"response_body"` // 聚合后的最终响应体。
+	RequestBody  TextBody `json:"request_body"`  // 客户端原始请求体。
+	ResponseBody TextBody `json:"response_body"` // 聚合后的最终响应体。
 }
 
 // LogQuery 是日志列表与汇总统计共用的筛选条件; 零值字段表示不限制。
