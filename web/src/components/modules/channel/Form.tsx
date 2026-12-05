@@ -177,6 +177,17 @@ function ChannelFormFields({ channel, onBack }: { channel?: ChannelDetail; onBac
                                 />
                             </div>
                             <div className="space-y-2">
+                                <Label htmlFor={`${idPrefix}-remark`}>{t('remark')}</Label>
+                                <textarea
+                                    id={`${idPrefix}-remark`}
+                                    value={state.remark}
+                                    onChange={(e) => setState({ ...state, remark: e.target.value })}
+                                    placeholder={t('remarkPlaceholder')}
+                                    rows={3}
+                                    className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                />
+                            </div>
+                            <div className="space-y-2">
                                 <Label htmlFor={`${idPrefix}-base-url`}>{t('baseUrl')}</Label>
                                 <Input
                                     id={`${idPrefix}-base-url`}

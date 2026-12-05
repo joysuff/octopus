@@ -43,8 +43,7 @@
         "group": "分组",
         "model": "价格",
         "log": "日志",
-        "setting": "设置",
-        "logout": "退出登录"
+        "setting": "设置"
     },
     "toolbar": {
         "hideChannelName": "模糊渠道名称",
@@ -405,7 +404,11 @@
             "byChannel": "按渠道",
             "byModel": "按模型",
             "bucketRequests": "{count} 次",
-            "dayTooltip": "{date} · {requests} 次 · 成功 {success} · 失败 {failed}"
+            "dayTooltip": "{date} · {requests} 次 · 成功 {success} · 失败 {failed}",
+            "legendSuccess": "成功",
+            "legendFailed": "失败",
+            "peakRequests": "峰值 {count} 次",
+            "noDailyData": "当前范围暂无按天数据"
         }
     },
     "channel": {
@@ -443,6 +446,8 @@
             "stepGrants": "模型",
             "stepAdvanced": "高级",
             "name": "渠道名称",
+            "remark": "备注",
+            "remarkPlaceholder": "可填写该渠道的用途、额度、到期时间等，仅自己可见",
             "baseUrl": "Base URL",
             "apiKey": "API Key",
             "enabled": "启用",

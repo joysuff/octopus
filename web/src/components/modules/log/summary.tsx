@@ -34,26 +34,75 @@ function StatTile({ label, value, Icon, iconClassName }: { label: string; value:
     );
 }
 
-// DayBars 渲染按天调用次数, 高度相对峰值等比缩放, 悬停显示当天明细。
+// formatDayLabel 把后端的 20261203 或 2026-12-03 统一成 MM-DD, 供柱状图下方标注日期。
+function formatDayLabel(date: string) {
+    const digits = date.replace(/-/g, '');
+    if (digits.length !== 8) return date;
+    return `${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+}
+
+// DayBars 渲染按天调用次数: 柱高相对峰值等比缩放, 失败部分叠加在柱子顶部。
+// 柱宽固定, 不随天数多少被拉伸; 天数过多时横向滚动, 避免挤成色块。
 function DayBars({ points }: { points: LogDayPoint[] }) {
     const t = useTranslations('log.summary');
-    const max = points.reduce((peak, point) => Math.max(peak, point.requests), 0);
-    if (max === 0) return null;
+    const peak = points.reduce((max, point) => Math.max(max, point.requests), 0);
+    // 柱子过多时隐藏数字与日期, 只保留悬停提示, 防止标签互相重叠。
+    const showLabels = points.length <= 14;
+
+    if (peak === 0) {
+        return (
+            <div className="flex h-24 items-center justify-center rounded-2xl border border-dashed border-border/70 text-[11px] text-muted-foreground">
+                {t('noDailyData')}
+            </div>
+        );
+    }
 
     return (
-        <div className="flex h-16 items-end gap-1">
-            {points.map((point) => (
-                <div
-                    key={point.date}
-                    className="flex h-full min-w-0 flex-1 flex-col justify-end"
-                    title={t('dayTooltip', { date: point.date, requests: point.requests, success: point.success, failed: point.failed })}
-                >
-                    <div
-                        className={cn('w-full rounded-t-[3px] transition-[height] duration-300', point.failed > 0 ? 'bg-chart-3/70' : 'bg-chart-2/70')}
-                        style={{ height: `${Math.max(4, (point.requests / max) * 100)}%` }}
-                    />
-                </div>
-            ))}
+        <div className="flex flex-col gap-2">
+            <div className="flex items-end gap-2 overflow-x-auto pb-0.5">
+                {points.map((point) => {
+                    const height = (Math.max(0, point.requests) / peak) * 100;
+                    const failedHeight = peak > 0 ? (point.failed / peak) * 100 : 0;
+                    return (
+                        <div
+                            key={point.date}
+                            className="flex shrink-0 flex-col items-center gap-1"
+                            title={t('dayTooltip', { date: point.date, requests: point.requests, success: point.success, failed: point.failed })}
+                        >
+                            <span className={cn('text-[10px] tabular-nums text-muted-foreground', !showLabels && 'invisible')}>
+                                {point.requests}
+                            </span>
+                            <div className="relative h-14 w-7 overflow-hidden rounded-md bg-muted/50 md:w-8">
+                                {/* 成功部分占满整根柱子, 失败部分覆盖在其顶部 */}
+                                <div
+                                    className="absolute inset-x-0 bottom-0 bg-chart-2/75 transition-[height] duration-300"
+                                    style={{ height: `${Math.max(2, height)}%` }}
+                                />
+                                {point.failed > 0 && (
+                                    <div
+                                        className="absolute inset-x-0 bg-amber-500/85 transition-all duration-300"
+                                        style={{ bottom: `${Math.max(0, height - failedHeight)}%`, height: `${failedHeight}%` }}
+                                    />
+                                )}
+                            </div>
+                            <span className={cn('text-[10px] tabular-nums text-muted-foreground', !showLabels && 'invisible')}>
+                                {formatDayLabel(point.date)}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                <span className="flex items-center gap-1">
+                    <span aria-hidden="true" className="size-2 rounded-sm bg-chart-2/75" />
+                    {t('legendSuccess')}
+                </span>
+                <span className="flex items-center gap-1">
+                    <span aria-hidden="true" className="size-2 rounded-sm bg-amber-500/85" />
+                    {t('legendFailed')}
+                </span>
+                <span className="ml-auto tabular-nums">{t('peakRequests', { count: peak })}</span>
+            </div>
         </div>
     );
 }
@@ -153,7 +202,7 @@ export function LogSummaryPanel({ summary, loading }: { summary?: LogSummary; lo
                 ))}
             </div>
 
-            {summary.by_day.length > 1 && (
+            {summary.by_day.length > 0 && (
                 <div className="mt-3 flex flex-col gap-1.5">
                     <span className="text-[11px] font-medium text-muted-foreground">{t('dailyTrend')}</span>
                     <DayBars points={summary.by_day} />

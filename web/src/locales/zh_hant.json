@@ -43,8 +43,7 @@
         "group": "分組",
         "model": "價格",
         "log": "日誌",
-        "setting": "設定",
-        "logout": "登出"
+        "setting": "設定"
     },
     "toolbar": {
         "hideChannelName": "模糊渠道名稱",
@@ -405,7 +404,11 @@
             "byChannel": "依渠道",
             "byModel": "依模型",
             "bucketRequests": "{count} 次",
-            "dayTooltip": "{date} · {requests} 次 · 成功 {success} · 失敗 {failed}"
+            "dayTooltip": "{date} · {requests} 次 · 成功 {success} · 失敗 {failed}",
+            "legendSuccess": "成功",
+            "legendFailed": "失敗",
+            "peakRequests": "峰值 {count} 次",
+            "noDailyData": "當前範圍暫無按天資料"
         }
     },
     "channel": {
@@ -443,6 +446,8 @@
             "stepGrants": "模型",
             "stepAdvanced": "進階",
             "name": "通道名稱",
+            "remark": "備註",
+            "remarkPlaceholder": "可填寫該渠道的用途、額度、到期時間等，僅自己可見",
             "baseUrl": "Base URL",
             "apiKey": "API Key",
             "enabled": "啟用",

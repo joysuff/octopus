@@ -43,8 +43,7 @@
         "group": "Group",
         "model": "Price",
         "log": "Log",
-        "setting": "Setting",
-        "logout": "Sign out"
+        "setting": "Setting"
     },
     "toolbar": {
         "hideChannelName": "Blur channel names",
@@ -405,7 +404,11 @@
             "byChannel": "By Channel",
             "byModel": "By Model",
             "bucketRequests": "{count} calls",
-            "dayTooltip": "{date} · {requests} calls · {success} ok · {failed} failed"
+            "dayTooltip": "{date} · {requests} calls · {success} ok · {failed} failed",
+            "legendSuccess": "Success",
+            "legendFailed": "Failed",
+            "peakRequests": "Peak {count}",
+            "noDailyData": "No daily data in this range"
         }
     },
     "channel": {
@@ -443,6 +446,8 @@
             "stepGrants": "Models",
             "stepAdvanced": "Advanced",
             "name": "Channel name",
+            "remark": "Note",
+            "remarkPlaceholder": "Purpose, quota, expiry or anything else worth remembering. Only visible to you.",
             "baseUrl": "Base URL",
             "apiKey": "API Key",
             "enabled": "Enabled",

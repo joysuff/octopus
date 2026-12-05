@@ -52,6 +52,7 @@ func ChannelStatsList() []model.ChannelStats {
 		stats = append(stats, model.ChannelStats{
 			ChannelID:    channel.ID,
 			ChannelName:  channel.Name,
+			Remark:       channel.Remark,
 			Enabled:      channel.Enabled,
 			Models:       models,
 			StatsMetrics: channel.StatsMetrics,
@@ -165,6 +166,7 @@ func normalizeChannelConfig(config model.ChannelConfig) (model.ChannelConfig, er
 	config.ChannelProxy = strings.TrimSpace(config.ChannelProxy)
 	config.ParamOverride = strings.TrimSpace(config.ParamOverride)
 	config.MatchRegex = strings.TrimSpace(config.MatchRegex)
+	config.Remark = strings.TrimSpace(config.Remark)
 	return config, nil
 }
 

@@ -291,20 +291,20 @@ export function useLogs() {
 }
 
 // useRequestLogs 按条件分页查询持久化日志。
-// 有请求正在运行时缩短刷新间隔, 使刚结束的请求尽快出现在历史列表里。
-export function useRequestLogs(query: LogQuery, live: boolean) {
+// fast 为真时缩短刷新间隔, 使刚结束的请求尽快出现在历史列表里。
+export function useRequestLogs(query: LogQuery, fast: boolean) {
     const search = logQueryString(query);
     return useQuery({
         queryKey: ['logs', 'list', search],
         queryFn: () => apiRequest<LogListResult>(`/api/v1/log/list?${search}`),
         placeholderData: keepPreviousData,
-        refetchInterval: live ? 5000 : 20000,
+        refetchInterval: fast ? 5000 : 20000,
         refetchOnMount: 'always',
     });
 }
 
 // useLogSummary 按与列表相同的条件汇总调用数据。
-export function useLogSummary(query: LogQuery, live: boolean) {
+export function useLogSummary(query: LogQuery, fast: boolean) {
     // 汇总与列表共用筛选条件, 但分页参数只影响列表, 这里剔除后再发请求。
     const filters: LogQuery = { ...query };
     delete filters.page;
@@ -314,7 +314,7 @@ export function useLogSummary(query: LogQuery, live: boolean) {
         queryKey: ['logs', 'summary', search],
         queryFn: () => apiRequest<LogSummary>(`/api/v1/log/summary?${search}`),
         placeholderData: keepPreviousData,
-        refetchInterval: live ? 5000 : 30000,
+        refetchInterval: fast ? 5000 : 30000,
         refetchOnMount: 'always',
     });
 }

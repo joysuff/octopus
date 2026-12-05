@@ -82,6 +82,12 @@ export function Card({ channel }: { channel: ChannelStatsFormatted }) {
                         </div>
                     </header>
 
+                    {channel.remark && (
+                        <p className="-mt-2 line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-muted-foreground" title={channel.remark}>
+                            {channel.remark}
+                        </p>
+                    )}
+
                     {layout === 'list' ? (
                         <dl className="grid grid-cols-2 gap-2 lg:grid-cols-5">
                             {listMetrics.map(({ icon, label, value, unit }) => (

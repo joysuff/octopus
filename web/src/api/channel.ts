@@ -59,6 +59,7 @@ export type ChannelGrantCandidate = {
 export type ChannelDetail = {
     id: number;
     name: string;
+    remark: string; // 备注，仅供人工识别。
     dialect: Dialect;
     enabled: boolean;
     base_url: string; // 上游地址，各协议共用。
@@ -87,6 +88,7 @@ export type ChannelModelStats = StatsMetrics & {
 export type ChannelStats = StatsMetrics & {
     channel_id: number;
     channel_name: string;
+    remark: string;
     enabled: boolean;
     models: ChannelModelStats[];
 };
@@ -104,6 +106,7 @@ export type ChannelModelStatsFormatted = {
 export type ChannelStatsFormatted = {
     channel_id: number;
     channel_name: string;
+    remark: string;
     enabled: boolean;
     models: ChannelModelStatsFormatted[];
     formatted: StatsMetricsFormatted;
@@ -145,6 +148,7 @@ const channelStatsFormattedQueryOptions = queryOptions({
     select: (data) => data.map((item): ChannelStatsFormatted => ({
         channel_id: item.channel_id,
         channel_name: item.channel_name,
+        remark: item.remark,
         enabled: item.enabled,
         models: item.models.map((channelModel) => ({
             model_id: channelModel.model_id,

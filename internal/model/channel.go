@@ -27,6 +27,7 @@ const (
 // 故必填校验分别由 normalizeChannelConfig 与 fetchUpstreamModels 按各自的需要给出。
 type ChannelConfig struct {
 	Name                     string         `json:"name" gorm:"unique;not null"`                                                                        // 渠道名称。
+	Remark                   string         `json:"remark"`                                                                                            // 备注, 仅供人工识别, 不参与选路。
 	Dialect                  Dialect        `json:"dialect" gorm:"not null;default:generic"`                                                            // 上游方言, 决定出站转换器的厂商特化配置。
 	Enabled                  bool           `json:"enabled" gorm:"default:true"`                                                                        // 渠道是否可用。
 	BaseURL                  string         `json:"base_url"`                                                                                           // 上游地址, 各协议共用。
@@ -112,6 +113,7 @@ type ChannelGrantConfig struct {
 type ChannelStats struct {
 	ChannelID    int                 `json:"channel_id"`   // 渠道主键。
 	ChannelName  string              `json:"channel_name"` // 渠道名称。
+	Remark       string              `json:"remark"`       // 渠道备注, 随列表下发以便概览直接展示。
 	Enabled      bool                `json:"enabled"`      // 渠道是否可用, 供列表页的开关与过滤使用。
 	Models       []ChannelModelStats `json:"models"`       // 该渠道各模型的独立统计, 恒为数组; 长度即渠道的模型个数。
 	StatsMetrics                     // 渠道自身的累计统计。
