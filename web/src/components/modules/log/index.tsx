@@ -61,6 +61,13 @@ export function Log() {
     // 有补位记录时说明列表可能还没跟上, 用更短的轮询间隔继续对齐。
     const polling = liveLogs.length > 0 || settling.length > 0;
 
+    // 柱状图要补齐到今天, 需要一个"当前时间"; 每分钟刷新一次, 跨零点时时间轴自然延长。
+    const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+    useEffect(() => {
+        const timer = window.setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
+
     const listQuery = useMemo<LogQuery>(() => ({ ...baseQuery, page, page_size: PAGE_SIZE }), [baseQuery, page]);
     const { data: list, isFetching, error, refetch } = useRequestLogs(listQuery, polling);
     const { data: summary, isFetching: summaryFetching, refetch: refetchSummary } = useLogSummary(baseQuery, polling);
@@ -159,7 +166,7 @@ export function Log() {
             </div>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-4">
-                <LogSummaryPanel summary={summary} loading={summaryFetching} />
+                <LogSummaryPanel summary={summary} loading={summaryFetching} range={{ start_at: baseQuery.start_at, end_at: baseQuery.end_at ?? nowSec }} />
 
                 {liveLogs.length > 0 && (
                     <section className="space-y-2">

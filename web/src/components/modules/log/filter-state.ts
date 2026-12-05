@@ -52,6 +52,14 @@ export function toLogQuery(filter: LogFilterState): Omit<LogQuery, 'page' | 'pag
             const end = new Date(`${filter.endDate}T${END_OF_DAY}`);
             if (!Number.isNaN(end.getTime())) endAt = Math.floor(end.getTime() / 1000);
         }
+    } else if (filter.range === '7d' || filter.range === '30d') {
+        // 按自然日对齐: 近 7/30 天从第 N-1 天的零点算起, 使按天柱状图正好有 N 根柱子,
+        // 而不是因为跨了 8 个日期多出半截柱子。
+        const days = filter.range === '7d' ? 7 : 30;
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() - (days - 1));
+        startAt = Math.floor(start.getTime() / 1000);
     } else if (filter.range !== 'all') {
         startAt = Math.floor((now - RANGE_HOURS[filter.range] * 3600_000) / 1000);
     }
